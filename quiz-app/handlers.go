@@ -11,6 +11,7 @@ import (
 
 type server struct {
 	store *NoteStore
+	users *UserStore
 }
 
 type noteInput struct {

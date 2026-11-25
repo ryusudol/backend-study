@@ -1,10 +1,33 @@
 package main
 
 import (
+	"database/sql"
 	"flag"
+	"fmt"
 	"log"
 	"net/http"
+
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
+
+func openDB(dsn string) (*sql.DB, error) {
+	db, err := sql.Open("pgx", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open db: %w", err)
+	}
+
+	if err := db.Ping(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("ping db: %w", err)
+	}
+
+	if err := migrate(db, "migrations"); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
+
+	return db, nil
+}
 
 func main() {
 	addr := flag.String("addr", ":8080", "address to listen on")
@@ -12,13 +35,23 @@ func main() {
 
 	flag.Parse()
 
-	newStore, err := NewNoteStore(*dsn)
+	db, err := openDB(*dsn)
 	if err != nil {
 		log.Fatal(err)
 	}
-	srv := &server{store: newStore}
+	defer db.Close()
+
+	srv := &server{
+		store: NewNoteStore(db),
+		users: NewUserStore(db),
+	}
 
 	mux := http.NewServeMux()
+
+	mux.HandleFunc("POST /signup", srv.signup)
+	mux.HandleFunc("POST /login", srv.login)
+	mux.HandleFunc("/signup", methodNotAllowed("POST"))
+	mux.HandleFunc("/login", methodNotAllowed("POST"))
 
 	mux.HandleFunc("GET /notes", srv.listNotes)
 	mux.HandleFunc("POST /notes", srv.createNote)

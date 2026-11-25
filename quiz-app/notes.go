@@ -3,10 +3,7 @@ package main
 import (
 	"database/sql"
 	"errors"
-	"fmt"
 	"time"
-
-	_ "github.com/jackc/pgx/v5/stdlib"
 )
 
 var ErrNotFound = errors.New("note not found")
@@ -23,29 +20,8 @@ type NoteStore struct {
 	db *sql.DB
 }
 
-func NewNoteStore(dsn string) (*NoteStore, error) {
-	db, err := sql.Open("pgx", dsn)
-	if err != nil {
-		return nil, fmt.Errorf("open db: %w", err)
-	}
-
-	err = db.Ping()
-	if err != nil {
-		db.Close()
-		return nil, fmt.Errorf("ping db: %w", err)
-	}
-
-	err = migrate(db, "migrations")
-	if err != nil {
-		db.Close()
-		return nil, fmt.Errorf("migrate: %w", err)
-	}
-
-	return &NoteStore{db: db}, nil
-}
-
-func (s *NoteStore) Close() error {
-	return s.db.Close()
+func NewNoteStore(db *sql.DB) *NoteStore {
+	return &NoteStore{db: db}
 }
 
 func (s *NoteStore) Create(title, content string) (Note, error) {
