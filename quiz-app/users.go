@@ -15,6 +15,16 @@ var (
 	ErrInvalidCredentials = errors.New("invalid email or password")
 )
 
+var dummyHash []byte
+
+func init() {
+	res, err := bcrypt.GenerateFromPassword([]byte("dummy_password"), bcrypt.DefaultCost)
+	if err != nil {
+		panic(err)
+	}
+	dummyHash = res
+}
+
 type User struct {
 	ID           int       `json:"id"`
 	Email        string    `json:"email"`
@@ -75,6 +85,7 @@ func (s *UserStore) Authenticate(email, password string) (User, error) {
 		&user.CreatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
+		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(password))
 		return User{}, ErrInvalidCredentials
 	}
 	if err != nil {
